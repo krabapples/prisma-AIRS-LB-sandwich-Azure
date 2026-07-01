@@ -52,11 +52,6 @@ vnets = {
             address_prefix = "10.0.0.32/28"
             next_hop_type  = "None"
           }
-          "appgw_blackhole" = {
-            name           = "appgw-blackhole-udr"
-            address_prefix = "10.0.0.48/28"
-            next_hop_type  = "None"
-          }
         }
       }
       "public" = {
@@ -93,11 +88,6 @@ vnets = {
             address_prefix = "10.0.0.16/28"
             next_hop_type  = "None"
           }
-          "appgw_blackhole" = {
-            name           = "appgw-blackhole-udr"
-            address_prefix = "10.0.0.48/28"
-            next_hop_type  = "None"
-          }
         }
       }
     }
@@ -119,11 +109,6 @@ vnets = {
         name             = "private-snet"
         address_prefixes = ["10.0.0.32/28"]
         route_table_key  = "private"
-      }
-      "appgw" = {
-        name                    = "appgw-snet"
-        address_prefixes        = ["10.0.0.48/28"]
-        enable_appgw_delegation = true
       }
     }
   }
@@ -200,62 +185,7 @@ load_balancers = {
   }
 }
 
-appgws = {
-  public = {
-    name       = "appgw"
-    vnet_key   = "transit"
-    subnet_key = "appgw"
-    public_ip = {
-      name = "appgw-pip"
-    }
-    listeners = {
-      "http" = {
-        name = "http"
-        port = 80
-      }
-    }
-    backend_settings = {
-      http = {
-        name      = "http"
-        port      = 80
-        protocol  = "Http"
-        probe_key = "http"
-      }
-    }
-    probes = {
-      http = {
-        name       = "http-probe"
-        protocol   = "Http"
-        host       = "127.0.0.1"
-        path       = "/unauth/php/health.php"
-        match_code = [200]
-      }
-    }
-    rewrites = {
-      xff = {
-        name = "XFF-set"
-        rules = {
-          "xff-strip-port" = {
-            name     = "xff-strip-port"
-            sequence = 100
-            request_headers = {
-              "X-Forwarded-For" = "{var_add_x_forwarded_for_proxy}"
-            }
-          }
-        }
-      }
-    }
-    rules = {
-      "http" = {
-        name         = "http"
-        listener_key = "http"
-        backend_key  = "http"
-        rewrite_key  = "xff"
-        priority     = 1
-      }
-    }
-  }
-}
+appgws = {}
 
 # VM-SERIES
 
@@ -348,8 +278,7 @@ vmseries = {
             create_public_ip = true
           }
         }
-        load_balancer_key       = "public"
-        application_gateway_key = "public"
+        load_balancer_key = "public"
       },
       {
         name              = "vm01-private"
@@ -393,8 +322,7 @@ vmseries = {
             create_public_ip = true
           }
         }
-        load_balancer_key       = "public"
-        application_gateway_key = "public"
+        load_balancer_key = "public"
       },
       {
         name       = "vm02-private"

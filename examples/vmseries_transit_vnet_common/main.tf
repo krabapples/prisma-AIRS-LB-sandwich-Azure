@@ -193,66 +193,6 @@ module "load_balancer" {
   depends_on = [module.vnet]
 }
 
-# Create Application Gateways
-
-locals {
-  nics_with_appgw_key = flatten([
-    for k, v in var.vmseries : [
-      for nic in v.interfaces : {
-        vm_key    = k
-        nic_name  = nic.name
-        appgw_key = nic.application_gateway_key
-      } if nic.application_gateway_key != null
-  ]])
-
-  ips_4_nics_with_appgw_key = {
-    for v in local.nics_with_appgw_key :
-    v.appgw_key => module.vmseries[v.vm_key].interfaces["${var.name_prefix}${v.nic_name}"].private_ip_address...
-  }
-}
-
-module "appgw" {
-  source = "../../modules/appgw"
-
-  for_each = var.appgws
-
-  name                = "${var.name_prefix}${each.value.name}"
-  resource_group_name = local.resource_group.name
-  region              = var.region
-  subnet_id           = module.vnet[each.value.vnet_key].subnet_ids[each.value.subnet_key]
-
-  zones = each.value.zones
-  public_ip = merge(
-    each.value.public_ip,
-    {
-      name = try("${each.value.public_ip.create ? var.name_prefix : ""}${each.value.public_ip.name}", null)
-      id   = try(module.public_ip.pip_ids[each.value.public_ip.key], null)
-    }
-  )
-  domain_name_label              = each.value.domain_name_label
-  capacity                       = each.value.capacity
-  enable_http2                   = each.value.enable_http2
-  waf                            = each.value.waf
-  managed_identities             = each.value.managed_identities
-  global_ssl_policy              = each.value.global_ssl_policy
-  ssl_profiles                   = each.value.ssl_profiles
-  frontend_ip_configuration_name = each.value.frontend_ip_configuration_name
-  listeners                      = each.value.listeners
-  backend_pool = merge(
-    each.value.backend_pool,
-    length(local.ips_4_nics_with_appgw_key) == 0 ? {} : { vmseries_ips = local.ips_4_nics_with_appgw_key[each.key] }
-  )
-  backend_settings = each.value.backend_settings
-  probes           = each.value.probes
-  rewrites         = each.value.rewrites
-  redirects        = each.value.redirects
-  url_path_maps    = each.value.url_path_maps
-  rules            = each.value.rules
-
-  tags       = var.tags
-  depends_on = [module.vnet, module.vmseries]
-}
-
 # Create VM-Series VMs and closely associated resources
 
 module "ngfw_metrics" {
@@ -321,9 +261,6 @@ resource "local_file" "bootstrap_xml" {
         module.vnet[each.value.vnet_key].vnet_cidr[0]
       )
 
-      mgmt_profile_appgw_cidr = flatten([
-        for _, v in var.appgws : var.vnets[v.vnet_key].subnets[v.subnet_key].address_prefixes
-      ])
     }
   )
 
